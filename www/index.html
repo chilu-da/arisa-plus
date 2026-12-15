@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n-key="app_title">AIアシスタント プロトタイプ</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- OpenLayers CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative; /* For absolute positioning of language selector */
+        }
+        .map-container {
+            border-radius: 10px;
+            overflow: hidden;
+            height: 400px; /* Adjust height as needed */
+            width: 100%;
+        }
+        .button {
+            padding: 12px 25px;
+            border-radius: 10px;
+            font-weight: bold;
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .button-primary {
+            background-color: #4f46e5;
+            color: white;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+        }
+        .button-primary:hover {
+            background-color: #4338ca;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(79, 70, 229, 0.4);
+        }
+        .button-secondary {
+            background-color: #e0e7ff;
+            color: #4f46e5;
+            border: 2px solid #4f46e5;
+        }
+        .button-secondary:hover {
+            background-color: #c7d2fe;
+            transform: translateY(-2px);
+        }
+        .message-box {
+            background-color: #f0f9ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 10px;
+            display: none; /* Hidden by default */
+        }
+        .message-box.show {
+            display: block;
+        }
+        /* Style for transport mode buttons */
+        .transport-mode-group input[type="radio"] {
+            display: none; /* Hide default radio button */
+        }
+        .transport-mode-group label {
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid #a5b4fc; /* Light blue border */
+            color: #4f46e5;
+            background-color: #eef2ff; /* Very light blue background */
+            transition: all 0.2s ease-in-out;
+            font-weight: 600;
+        }
+        .transport-mode-group input[type="radio"]:checked + label {
+            background-color: #4f46e5; /* Primary blue when checked */
+            color: white;
+            border-color: #4f46e5;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+        }
+        .transport-mode-group label:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(79, 70, 229, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Globe Icon for Language Selection -->
+        <div class="absolute top-4 right-4 z-10">
+            <button id="language-toggle-btn" class="button button-secondary p-2 rounded-full">
+                <!-- Updated SVG for a simpler globe icon -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10zM2 12h20" />
+                </svg>
+            </button>
+            <div id="language-dropdown" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 hidden">
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="en">English</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="ja">日本語</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="zh">中文</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="hi">हिन्दी</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="es">Español</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="fr">Français</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="ar">العربية</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="bn">বাংলা</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="pt">Português</a>
+                <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="ru">Русский</a>
+            </div>
+        </div>
+
+        <!-- Main Title -->
+        <h1 class="text-3xl font-bold text-gray-800 text-center mb-4" data-i18n-key="app_title">AIアシスタント</h1>
+
+        <div class="flex flex-col md:flex-row gap-4">
+            <div class="flex-1">
+                <!-- Text Input Label -->
+                <label for="text-input" class="block text-gray-700 text-sm font-bold mb-2" data-i18n-key="text_input_label">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                    目的地入力:
+                </label>
+                <textarea id="text-input" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y" rows="3" data-i18n-key="text_input_placeholder" placeholder="目的地を入力してください（例: 東京駅に行きたい）"></textarea>
+                <!-- Send Text Button -->
+                <button id="send-text-btn" class="button button-primary w-full mt-3" data-i18n-key="send_text_btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 2L11 13M22 2L15 22L13 14L2 11L22 2Z"/>
+                    </svg>
+                    テキストで送信
+                </button>
+            </div>
+            <div class="flex-1">
+                <!-- Voice Input Label -->
+                <label class="block text-gray-700 text-sm font-bold mb-2" data-i18n-key="voice_input_label">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 19v4"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 23h8"/>
+                    </svg>
+                    音声入力:
+                </label>
+                <!-- Start Recognition Button -->
+                <button id="start-recognition-btn" class="button button-primary w-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                    </svg>
+                </button>
+                <p id="status-display" class="text-sm text-gray-500 mt-2 text-center" data-i18n-key="status_placeholder"></p>
+            </div>
+        </div>
+
+        <!-- Waypoint Input -->
+        <div class="flex-1">
+            <label for="waypoint-input" class="block text-gray-700 text-sm font-bold mb-2" data-i18n-key="waypoint_input_label">
+                <!-- Updated SVG for waypoint icon (flag) -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 20v-2a4 4 0 014-4h10a4 4 0 014 4v2M12 14V4m0 0L8 8m4-4l4 4"/>
+                </svg>
+                経由地 (オプション):
+            </label>
+            <input type="text" id="waypoint-input" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" data-i18n-key="waypoint_input_placeholder" placeholder="経由地を入力してください（例: 新宿駅）">
+        </div>
+
+        <div class="message-box" id="user-input-display">
+            <!-- User Input Label -->
+            <p><span class="font-semibold" data-i18n-key="user_input_label">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+                </svg>
+                あなたの入力:
+            </span> <span id="user-input-text"></span></p>
+            <!-- Detected Language Label -->
+            <p><span class="font-semibold" data-i18n-key="detected_language_label">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h6"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 2h4l3 7h3"/><path stroke-linecap="round" stroke-linejoin="round" d="M2 22l5-10 3 10"/><path stroke-linecap="round" stroke-linejoin="round" d="M11 18h8"/><path stroke-linecap="round" stroke-linejoin="round" d="M7 10h12a2 2 0 012 2v8a2 2 0 01-2 2H7a2 2 0 01-2-2v-8a2 2 0 012-2z"/>
+                </svg>
+                判別された言語:
+            </span> <span id="detected-language"></span></p>
+            <!-- Extracted Destination Label -->
+            <p><span class="font-semibold" data-i18n-key="extracted_destination_label">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 12m-3 0a3 3 0 106 0a3 3 0 10-6 0"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 2L12 2c-4.4 0-8 3.2-8 7.2c0 4.4 7.6 11.2 8 11.2s8-6.8 8-11.2c0-4-3.6-7.2-8-7.2z"/>
+                </svg>
+                抽出された目的地:
+            </span> <span id="extracted-destination"></span></p>
+            <!-- Extracted Waypoint Label (new) -->
+            <p id="extracted-waypoint-display" class="hidden"><span class="font-semibold" data-i18n-key="extracted_waypoint_label">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 20v-2a4 4 0 014-4h10a4 4 0 014 4v2M12 14V4m0 0L8 8m4-4l4 4"/>
+                </svg>
+                抽出された経由地:
+            </span> <span id="extracted-waypoint-text"></span></p>
+        </div>
+
+        <div class="message-box" id="assistant-response-display">
+            <!-- Assistant Response Label -->
+            <p><span class="font-semibold" data-i18n-key="assistant_response_label">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8V4H8"/><path stroke-linecap="round" stroke-linejoin="round" d="M22 17V10H2v7a2 2 0 002 2h16a2 2 0 002-2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 10V4h-4v6"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 14h.01"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 14h.01"/>
+                </svg>
+                アシスタントの応答:
+            </span> <span id="assistant-response-text"></span></p>
+            <div class="flex justify-center mt-3 gap-3"> <!-- Added gap-3 for spacing -->
+                <!-- Speak Response Button -->
+                <button id="speak-response-btn" class="button button-secondary" data-i18n-key="speak_response_btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.206-.953-4.204-2.643-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.972 5.972 0 0115 10a5.972 5.972 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.972 3.972 0 0013 10a3.972 3.972 0 00-1.172-2.828 1 1 0 010-1.415z" clip-rule="evenodd" />
+                    </svg>
+                    応答を話す
+                </button>
+                <!-- Stop All Audio Button - Moved here -->
+                <button id="stop-all-audio-btn" class="button button-secondary hidden" data-i18n-key="stop_all_audio_btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+                    </svg>
+                    停止
+                </button>
+            </div>
+        </div>
+
+        <div class="flex justify-center gap-4 mb-4">
+            <!-- Show Straight Route Button -->
+            <button id="show-straight-route-btn" class="button button-secondary" data-i18n-key="show_straight_route_btn">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14"/><path d="M12 5l7 7l-7 7"/>
+                </svg>
+                直線距離を表示
+            </button>
+            <!-- Show Walking Route Button -->
+            <button id="show-walking-route-btn" class="button button-secondary" data-i18n-key="show_walking_route_btn">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h7"/><path d="M18 22l-7-7 7-7"/><path d="M18 10a2 2 0 100-4a2 2 0 000 4z"/>
+                </svg>
+                道のりを表示
+            </button>
+            <!-- Center on Current Location Button -->
+            <button id="center-on-current-location-btn" class="button button-secondary" data-i18n-key="center_on_current_location_btn">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                </svg>
+                現在地を中央に
+            </button>
+        </div>
+
+        <!-- New Address Search UI -->
+        <div class="flex flex-col md:flex-row gap-4 mb-4">
+            <div class="flex-1">
+                <!-- Address Search Label -->
+                <label for="address-search-input" class="block text-gray-700 text-sm font-bold mb-2" data-i18n-key="address_search_label">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/>
+                    </svg>
+                    住所を検索:
+                </label>
+                <input type="text" id="address-search-input" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" data-i18n-key="address_search_input_placeholder" placeholder="例: 東京都庁">
+                <!-- Search Address Button -->
+                <button id="search-address-btn" class="button button-primary w-full mt-3" data-i18n-key="search_address_btn">
+                    <!-- Updated SVG for search address button (simpler search icon) -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    検索して現在地にする
+                </button>
+            </div>
+        </div>
+
+        <!-- Transportation Mode Selection -->
+        <div class="flex justify-center gap-4 mb-4 transport-mode-group">
+            <input type="radio" id="mode-walking" name="transport-mode" value="walking" checked>
+            <label for="mode-walking" data-i18n-key="mode_walking">
+                <!-- Updated SVG for walking icon (person walking) -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 11a4 4 0 11-8 0 4 4 0 018 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 17v-4a2 2 0 00-2-2h-4a2 2 0 00-2 2v4" />
+                </svg>
+                徒歩
+            </label>
+            <input type="radio" id="mode-car" name="transport-mode" value="driving">
+            <label for="mode-car" data-i18n-key="mode_car">
+                <!-- Current car icon is good, keeping it -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 15v4a2 2 0 002 2h6a2 2 0 002-2v-4"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 15h10"/>
+                </svg>
+                車
+            </label>
+        </div>
+
+
+        <div id="map" class="map-container"></div>
+    </div>
+
+    <!-- OpenLayers JS -->
+    <script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"></script>
+
+    <script>
+        // グローバル変数
+        let map;
+        let recognition;
+        let isRecognizing = false;
+        let vectorLayer; // ルートとマーカーを管理するベクターレイヤー
+        let currentDestination = null; // 現在の目的地情報を保持
+        let currentWaypoint = null; // 新しい経由地情報を保持
+        let currentOrigin = { lat: 35.681236, lng: 139.767125, title: '東京駅' }; // 現在地（東京駅をシミュレート）
+        let currentUILang = 'ja'; // Default language for UI
+        let currentTransportMode = 'walking'; // Default transport mode
+
+        // UI要素
+        const startRecognitionBtn = document.getElementById('start-recognition-btn');
+        const stopAllAudioBtn = document.getElementById('stop-all-audio-btn');
+        const statusDisplay = document.getElementById('status-display');
+        const textInput = document.getElementById('text-input');
+        const sendTextBtn = document.getElementById('send-text-btn');
+        const speakResponseBtn = document.getElementById('speak-response-btn');
+        const showStraightRouteBtn = document.getElementById('show-straight-route-btn');
+        const showWalkingRouteBtn = document.getElementById('show-walking-route-btn');
+        const centerOnCurrentLocationBtn = document.getElementById('center-on-current-location-btn');
+        const addressSearchInput = document.getElementById('address-search-input');
+        const searchAddressBtn = document.getElementById('search-address-btn');
+        const languageToggleButton = document.getElementById('language-toggle-btn');
+        const languageDropdown = document.getElementById('language-dropdown');
+        const waypointInput = document.getElementById('waypoint-input');
+        const extractedWaypointDisplay = document.getElementById('extracted-waypoint-display');
+        const extractedWaypointText = document.getElementById('extracted-waypoint-text');
+        const transportModeRadios = document.querySelectorAll('input[name="transport-mode"]');
+
+
+        // 翻訳データ
+        const translations = {
+            'ja': {
+                'app_title': 'AIアシスタント',
+                'text_input_label': '目的地入力:',
+                'text_input_placeholder': '目的地を入力してください（例: 東京駅に行きたい）',
+                'send_text_btn': 'テキストで送信',
+                'voice_input_label': '音声入力:',
+                'status_placeholder': '準備完了...',
+                'searching_location': '場所を検索中...',
+                'calculating_route': 'ルートを計算中...',
+                'user_input_label': 'あなたの入力:',
+                'detected_language_label': '判別された言語:',
+                'extracted_destination_label': '抽出された目的地:',
+                'extracted_waypoint_label': '抽出された経由地:',
+                'assistant_response_label': 'アシスタントの応答:',
+                'speak_response_btn': '応答を話す',
+                'show_straight_route_btn': '直線距離を表示',
+                'show_walking_route_btn': '道のりを表示',
+                'center_on_current_location_btn': '現在地を中央に',
+                'address_search_label': '住所を検索:',
+                'address_search_input_placeholder': '例: 東京都庁',
+                'search_address_btn': '検索して現在地にする',
+                'stop_all_audio_btn': '停止',
+                'waypoint_input_label': '経由地 (オプション):',
+                'waypoint_input_placeholder': '経由地を入力してください（例: 新宿駅）',
+                'mode_walking': '徒歩',
+                'mode_car': '車',
+                'error_enter_text': 'テキストを入力してください。',
+                'error_recognition': '音声認識でエラーが発生しました。マイクが有効になっているかご確認ください。',
+                'error_speech_synthesis': '音声合成でエラーが発生しました。', // New translation
+                'error_no_voices': '利用可能な音声がありません。', // New translation
+                'error_destination_not_found': '申し訳ありません、「{query}」の場所を目的地として特定できませんでした。',
+                'error_waypoint_not_found': '申し訳ありません、「{query}」の場所を経由地として特定できませんでした。',
+                'error_route_not_found': '申し訳ありません、道のりを検索できませんでした。',
+                'error_route_fetch': '道のり検索中にエラーが発生しました。',
+                'map_centered': '地図を現在地を中心に表示しました。',
+                'error_address_not_found': '申し訳ありません、「{address}」の場所を見つけることができませんでした。',
+                'error_address_fetch': '住所検索中にエラーが発生しました。',
+                'specify_destination_first': 'まず目的地を指定してください。',
+                'address_set_as_origin': '{displayName} を新しい現在地として設定しました。',
+                'recognition_unsupported': 'このブラウザは音声認識をサポートしていません。',
+                'route_summary_straight': '{origin}から{destination}までは、直線距離で約{distance}、徒歩で約{duration}です。（これは直線距離に基づいた概算です）',
+                'route_summary_walking': '{origin}から{destination}までは、徒歩で約{duration}です。距離は約{distance}です。',
+                'route_summary_driving': '{origin}から{destination}までは、車で約{duration}です。距離は約{distance}です。',
+                'route_summary_waypoint_straight': '{origin}から{waypoint}を経由して{destination}までは、直線距離で約{distance}、徒歩で約{duration}です。（これは直線距離に基づいた概算です）',
+                'route_summary_waypoint_walking': '{origin}から{waypoint}を経由して{destination}までは、徒歩で約{duration}です。距離は約{distance}です。',
+                'route_summary_waypoint_driving': '{origin}から{waypoint}を経由して{destination}までは、車で約{duration}です。距離は約{distance}です。'
+            },
+            'en': {
+                'app_title': 'AI Assistant',
+                'text_input_label': 'Destination Input:',
+                'text_input_placeholder': 'Enter your destination (e.g., I want to go to Tokyo Station)',
+                'send_text_btn': 'Send Text',
+                'voice_input_label': 'Voice Input:',
+                'status_placeholder': 'Ready...',
+                'searching_location': 'Searching location...',
+                'calculating_route': 'Calculating route...',
+                'user_input_label': 'Your Input:',
+                'detected_language_label': 'Detected Language:',
+                'extracted_destination_label': 'Extracted Destination:',
+                'extracted_waypoint_label': 'Extracted Waypoint:',
+                'assistant_response_label': 'Assistant Response:',
+                'speak_response_btn': 'Speak Response',
+                'show_straight_route_btn': 'Show Straight Route',
+                'show_walking_route_btn': 'Show Walking Route',
+                'center_on_current_location_btn': 'Center on Current Location',
+                'address_search_label': 'Search Address:',
+                'address_search_input_placeholder': 'e.g., Tokyo Metropolitan Government Building',
+                'search_address_btn': 'Search and Set as Current Location',
+                'stop_all_audio_btn': 'Stop',
+                'waypoint_input_label': 'Waypoint (Optional):',
+                'waypoint_input_placeholder': 'Enter a waypoint (e.g., Shinjuku Station)',
+                'mode_walking': 'Walking',
+                'mode_car': 'Car',
+                'error_enter_text': 'Please enter text.',
+                'error_recognition': 'Speech recognition error occurred. Please check if your microphone is enabled.',
+                'error_speech_synthesis': 'An error occurred during speech synthesis.', // New translation
+                'error_no_voices': 'No voices available.', // New translation
+                'error_destination_not_found': 'Sorry, I could not identify "{query}" as a destination.',
+                'error_waypoint_not_found': 'Sorry, I could not identify "{query}" as a waypoint.',
+                'error_route_not_found': 'Sorry, I could not find the route.',
+                'error_route_fetch': 'An error occurred while searching for the route.',
+                'map_centered': 'Map centered on your current location.',
+                'error_address_not_found': 'Sorry, I could not find the location for "{address}".',
+                'error_address_fetch': 'An error occurred while searching for the address.',
+                'specify_destination_first': 'Please specify a destination first.',
+                'address_set_as_origin': '{displayName} has been set as your new current location.',
+                'recognition_unsupported': 'This browser does not support speech recognition.'
+            },
+            'zh': { // Chinese (Simplified)
+                'app_title': 'AI助手',
+                'text_input_label': '目的地输入:',
+                'text_input_placeholder': '请输入您的目的地（例如：我想去东京站）',
+                'send_text_btn': '发送文本',
+                'voice_input_label': '语音输入:',
+                'status_placeholder': '准备就绪...',
+                'searching_location': '正在搜索位置...',
+                'calculating_route': '正在计算路线...',
+                'user_input_label': '您的输入:',
+                'detected_language_label': '检测到的语言:',
+                'extracted_destination_label': '提取目的地:',
+                'extracted_waypoint_label': '提取途经点:',
+                'assistant_response_label': '助手回应:',
+                'speak_response_btn': '播放回应',
+                'show_straight_route_btn': '显示直线距离',
+                'show_walking_route_btn': '显示步行路线',
+                'center_on_current_location_btn': '居中当前位置',
+                'address_search_label': '搜索地址:',
+                'address_search_input_placeholder': '例如：东京都厅',
+                'search_address_btn': '搜索并设为当前位置',
+                'stop_all_audio_btn': '停止',
+                'waypoint_input_label': '途经点 (可选):',
+                'waypoint_input_placeholder': '请输入途经点（例如：新宿站）',
+                'mode_walking': '步行',
+                'mode_car': '汽车',
+                'error_enter_text': '请输入文本。',
+                'error_recognition': '语音识别错误。请检查麦克风是否启用。',
+                'error_speech_synthesis': '语音合成时发生错误。',
+                'error_no_voices': '没有可用的语音。',
+                'error_destination_not_found': '抱歉，无法识别“{query}”为目的地。',
+                'error_waypoint_not_found': '抱歉，无法识别“{query}”为途经点。',
+                'error_route_not_found': '抱歉，无法找到路线。',
+                'error_route_fetch': '搜索路线时发生错误。',
+                'map_centered': '地图已居中到当前位置。',
+                'error_address_not_found': '抱歉，无法找到“{address}”的地址。',
+                'error_address_fetch': '搜索地址时发生错误。',
+                'specify_destination_first': '请先指定目的地。',
+                'address_set_as_origin': '{displayName} 已设置为您的新当前位置。',
+                'recognition_unsupported': '此浏览器不支持语音识别。',
+                'route_summary_straight': '从{origin}到{destination}直线距离约为{distance}，步行约{duration}。（这是基于直线距离的估算）',
+                'route_summary_walking': '从{origin}到{destination}步行约{duration}。距离约为{distance}。',
+                'route_summary_driving': '从{origin}到{destination}驾车约{duration}。距离约为{distance}。',
+                'route_summary_waypoint_straight': '从{origin}经由{waypoint}到{destination}直线距离约为{distance}，步行约{duration}。（这是基于直线距离的估算）',
+                'route_summary_waypoint_walking': '从{origin}经由{waypoint}到{destination}步行约{duration}。距离约为{distance}。',
+                'route_summary_waypoint_driving': '从{origin}经由{waypoint}到{destination}驾车约{duration}。距离约为{distance}。'
+            },
+            'hi': { // Hindi
+                'app_title': 'एआई सहायक',
+                'text_input_label': 'गंतव्य इनपुट:',
+                'text_input_placeholder': 'अपना गंतव्य दर्ज करें (उदाहरण: मैं टोक्यो स्टेशन जाना चाहता हूँ)',
+                'send_text_btn': 'टेक्स्ट भेजें',
+                'voice_input_label': 'वॉयस इनपुट:',
+                'status_placeholder': 'तैयार...',
+                'searching_location': 'स्थान खोज रहा है...',
+                'calculating_route': 'मार्ग की गणना कर रहा है...',
+                'user_input_label': 'आपका इनपुट:',
+                'detected_language_label': 'पहचानी गई भाषा:',
+                'extracted_destination_label': 'निकाला गया गंतव्य:',
+                'extracted_waypoint_label': 'निकाला गया वेपॉइंट:',
+                'assistant_response_label': 'सहायक प्रतिक्रिया:',
+                'speak_response_btn': 'प्रतिक्रिया बोलें',
+                'show_straight_route_btn': 'सीधा मार्ग दिखाएं',
+                'show_walking_route_btn': 'पैदल मार्ग दिखाएं',
+                'center_on_current_location_btn': 'वर्तमान स्थान पर केंद्र',
+                'address_search_label': 'पता खोजें:',
+                'address_search_input_placeholder': 'उदाहरण: टोक्यो मेट्रोपॉलिटन गवर्नमेंट बिल्डिंग',
+                'search_address_btn': 'खोजें और वर्तमान स्थान के रूप में सेट करें',
+                'stop_all_audio_btn': 'रोकें',
+                'waypoint_input_label': 'वेपॉइंट (वैकल्पिक):',
+                'waypoint_input_placeholder': 'एक वेपॉइंट दर्ज करें (उदाहरण: शिंजuku स्टेशन)',
+                'mode_walking': 'पैदल',
+                'mode_car': 'कार',
+                'error_enter_text': 'कृपया टेक्स्ट दर्ज करें।',
+                'error_recognition': 'वाक् पहचान त्रुटि हुई। कृपया जांचें कि आपका माइक्रोफ़ोन सक्षम है या नहीं।',
+                'error_speech_synthesis': 'भाषण संश्लेषण में एक त्रुटि हुई।',
+                'error_no_voices': 'कोई आवाज उपलब्ध नहीं है।',
+                'error_destination_not_found': 'क्षमा करें、 मैं "{query}" को गंतव्य के रूप में पहचान नहीं सका।',
+                'error_waypoint_not_found': 'क्षमा करें、 मैं "{query}" को वेपॉइंट के रूप में पहचान नहीं सका।',
+                'error_route_not_found': 'क्षमा करें、 मुझे मार्ग नहीं मिल सका।',
+                'error_route_fetch': 'मार्ग खोजते समय एक त्रुटि हुई।',
+                'map_centered': 'मानचित्र आपके वर्तमान स्थान पर केंद्रित है।',
+                'error_address_not_found': 'क्षमा करें、 मुझे "{address}" का पता नहीं मिल सका।',
+                'error_address_fetch': 'पता खोजते समय एक त्रुटि हुई।',
+                'specify_destination_first': 'कृपया पहले गंतव्य निर्दिष्ट करें।',
+                'address_set_as_origin': '{displayName} को आपके नए वर्तमान स्थान के रूप में सेट किया गया है।',
+                'recognition_unsupported': 'यह ब्राउज़र वाक् पहचान का समर्थन नहीं करता है।'
+            },
+            'es': { // Spanish
+                'app_title': 'Asistente de IA',
+                'text_input_label': 'Entrada de Destino:',
+                'text_input_placeholder': 'Ingrese su destino (ej: Quiero ir a la Estación de Tokio)',
+                'send_text_btn': 'Enviar Texto',
+                'voice_input_label': 'Entrada de Voz:',
+                'status_placeholder': 'Listo...',
+                'searching_location': 'Buscando ubicación...',
+                'calculating_route': 'Calculando ruta...',
+                'user_input_label': 'Su Entrada:',
+                'detected_language_label': 'Idioma Detectado:',
+                'extracted_destination_label': 'Destino Extraído:',
+                'extracted_waypoint_label': 'Punto de Paso Extraído:',
+                'assistant_response_label': 'Respuesta del Asistente:',
+                'speak_response_btn': 'Hablar Respuesta',
+                'show_straight_route_btn': 'Mostrar Ruta Recta',
+                'show_walking_route_btn': 'Mostrar Ruta a Pie',
+                'center_on_current_location_btn': 'Centrar en Ubicación Actual',
+                'address_search_label': 'Buscar Dirección:',
+                'address_search_input_placeholder': 'ej: Edificio del Gobierno Metropolitano de Tokio',
+                'search_address_btn': 'Buscar y Establecer como Ubicación Actual',
+                'stop_all_audio_btn': 'Detener',
+                'waypoint_input_label': 'Punto de Paso (Opcional):',
+                'waypoint_input_placeholder': 'Ingrese un punto de paso (ej: Estación de Shinjuku)',
+                'mode_walking': 'Caminando',
+                'mode_car': 'Coche',
+                'error_enter_text': 'Por favor ingrese texto.',
+                'error_recognition': 'Ocurrió un error de reconocimiento de voz. Por favor, verifique si su micrófono está habilitado.',
+                'error_speech_synthesis': 'Ocurrió un error en la síntesis de voz.',
+                'error_no_voices': 'No hay voces disponibles.',
+                'error_destination_not_found': 'Lo siento, no pude identificar "{query}" como destino.',
+                'error_waypoint_not_found': 'Lo siento, no pude identificar "{query}" como punto de paso.',
+                'error_route_not_found': 'Lo siento, no pude encontrar la ruta.',
+                'error_route_fetch': 'Ocurrió un error al buscar la ruta.',
+                'map_centered': 'Mapa centrado en su ubicación actual.',
+                'error_address_not_found': 'Lo siento, no pude encontrar la dirección para "{address}".',
+                'error_address_fetch': 'Ocurrió un error al buscar la dirección.',
+                'specify_destination_first': 'Por favor, especifique un destino primero.',
+                'address_set_as_origin': '{displayName} se ha establecido como su nueva ubicación actual.',
+                'recognition_unsupported': 'Este navegador no es compatible con el reconocimiento de voz.'
+            },
+            'fr': { // French
+                'app_title': 'Assistant IA',
+                'text_input_label': 'Saisie de Destination:',
+                'text_input_placeholder': 'Entrez votre destination (ex: Je veux aller à la gare de Tokyo)',
+                'send_text_btn': 'Envoyer Texte',
+                'voice_input_label': 'Saisie Vocale:',
+                'status_placeholder': 'Prêt...',
+                'searching_location': 'Recherche de l\'emplacement...',
+                'calculating_route': 'Calcul de l\'itinéraire...',
+                'user_input_label': 'Votre Saisie:',
+                'detected_language_label': 'Langue Détectée:',
+                'extracted_destination_label': 'Destination Extraite:',
+                'extracted_waypoint_label': 'Point de Passage Extrait:',
+                'assistant_response_label': 'Réponse de l\'Assistant:',
+                'speak_response_btn': 'Parler la Réponse',
+                'show_straight_route_btn': 'Afficher la Route Droite',
+                'show_walking_route_btn': 'Afficher la Route à Pied',
+                'center_on_current_location_btn': 'Centrer sur la Position Actuelle',
+                'address_search_label': 'Rechercher une Adresse:',
+                'address_search_input_placeholder': 'ex: Bâtiment du gouvernement métropolitain de Tokyo',
+                'search_address_btn': 'Rechercher et Définir comme Position Actuelle',
+                'stop_all_audio_btn': 'Arrêter',
+                'waypoint_input_label': 'Point de Passage (Optionnel):',
+                'waypoint_input_placeholder': 'Entrez un point de passage (ex: Gare de Shinjuku)',
+                'mode_walking': 'À Pied',
+                'mode_car': 'Voiture',
+                'error_enter_text': 'Veuillez entrer du texte.',
+                'error_recognition': 'Une erreur de reconnaissance vocale est survenue. Veuillez vérifier si votre microphone est activé。',
+                'error_speech_synthesis': 'Une erreur est survenue lors de la synthèse vocale。',
+                'error_no_voices': 'Aucune voix disponible。',
+                'error_destination_not_found': 'Désolé, je n\'ai pas pu identifier "{query}" comme destination.',
+                'error_waypoint_not_found': 'Désolé, je n\'ai pas pu identifier "{query}" comme point de passage.',
+                'error_route_not_found': 'Désolé, je n\'ai pas pu trouver l\'itinéraire.',
+                'error_route_fetch': 'Une erreur est survenue lors de la recherche de l\'itinéraire.',
+                'map_centered': 'Carte centrée sur votre position actuelle.',
+                'error_address_not_found': 'Désolé, je n\'ai pas pu trouver l\'adresse pour "{address}".',
+                'error_address_fetch': 'Une erreur est survenue lors de la recherche de l\'adresse.',
+                'specify_destination_first': 'Veuillez d\'abord spécifier une destination.',
+                'address_set_as_origin': '{displayName} a été défini comme votre nouvelle position actuelle.',
+                'recognition_unsupported': 'Ce navigateur ne prend pas en charge la reconnaissance vocale.'
+            },
+            'ar': { // Arabic
+                'app_title': 'مساعد الذكاء الاصطناعي',
+                'text_input_label': 'إدخال الوجهة:',
+                'text_input_placeholder': 'أدخل وجهتك (مثال: أريد الذهاب إلى محطة طوكيو)',
+                'send_text_btn': 'إرسال النص',
+                'voice_input_label': 'إدخال صوتي:',
+                'status_placeholder': 'جاهز...',
+                'searching_location': 'جاري البحث عن الموقع...',
+                'calculating_route': 'جاري حساب المسار...',
+                'user_input_label': 'إدخالك:',
+                'detected_language_label': 'اللغة المكتشفة:',
+                'extracted_destination_label': 'الوجهة المستخرجة:',
+                'extracted_waypoint_label': 'نقطة الطريق المستخرجة:',
+                'assistant_response_label': 'استجابة المساعد:',
+                'speak_response_btn': 'نطق الاستجابة',
+                'show_straight_route_btn': 'إظهار المسار المستقيم',
+                'show_walking_route_btn': 'إظهار مسار المشي',
+                'center_on_current_location_btn': 'التركيز على الموقع الحالي',
+                'address_search_label': 'البحث عن عنوان:',
+                'address_search_input_placeholder': 'مثال: مبنى حكومة مدينة طوكيو',
+                'search_address_btn': 'البحث وتعيين كموقع حالي',
+                'stop_all_audio_btn': 'إيقاف',
+                'waypoint_input_label': 'نقطة طريق (اختياري):',
+                'waypoint_input_placeholder': 'أدخل نقطة طريق (مثال: محطة شينجوكو)',
+                'mode_walking': 'المشي',
+                'mode_car': 'السيارة',
+                'error_enter_text': 'الرجاء إدخال نص.',
+                'error_recognition': 'حدث خطأ في التعرف على الكلام. يرجى التحقق مما إذا كان الميكروفون الخاص بك ممّكّنًا.',
+                'error_speech_synthesis': 'حدث خطأ أثناء تركيب الكلام.',
+                'error_no_voices': 'لا توجد أصوات متاحة.',
+                'error_destination_not_found': 'عذرًا، لم أتمكن من تحديد "{query}" كوجهة.',
+                'error_waypoint_not_found': 'عذرًا، لم أتمكن من تحديد "{query}" كنقطة طريق.',
+                'error_route_not_found': 'عذرًا، لم أتمكن من العثور على المسار.',
+                'error_route_fetch': 'حدث خطأ أثناء البحث عن المسار.',
+                'map_centered': 'تم توسيط الخريطة على موقعك الحالي.',
+                'error_address_not_found': 'عذرًا، لم أتمكن من العثور على العنوان لـ "{address}".',
+                'error_address_fetch': 'حدث خطأ أثناء البحث عن العنوان.',
+                'specify_destination_first': 'الرجاء تحديد وجهة أولاً.',
+                'address_set_as_origin': 'تم تعيين {displayName} كموقعك الحالي الجديد.',
+                'recognition_unsupported': 'هذا المتصفح لا يدعم التعرف على الكلام.'
+            },
+            'bn': { // Bengali
+                'app_title': 'এআই সহকারী',
+                'text_input_label': 'গন্তব্য ইনপুট:',
+                'text_input_placeholder': 'আপনার গন্তব্য লিখুন (উদাহরণ: আমি টোকিও স্টেশন যেতে চাই)',
+                'send_text_btn': 'টেক্সট পাঠান',
+                'voice_input_label': 'ভয়েস ইনপুট:',
+                'status_placeholder': 'প্রস্তুত...',
+                'searching_location': 'অবস্থান খুঁজছে...',
+                'calculating_route': 'রুট গণনা করছে...',
+                'user_input_label': 'আপনার ইনপুট:',
+                'detected_language_label': 'সনাক্তকৃত ভাষা:',
+                'extracted_destination_label': 'উদ্ধৃত গন্তব্য:',
+                'extracted_waypoint_label': 'উদ্ধৃত মধ্যবর্তী স্থান:',
+                'assistant_response_label': 'সহকারীর প্রতিক্রিয়া:',
+                'speak_response_btn': 'প্রতিক্রিয়া বলুন',
+                'show_straight_route_btn': 'সরাসরি রুট দেখান',
+                'show_walking_route_btn': 'হাঁটার রুট দেখান',
+                'center_on_current_location_btn': 'বর্তমান অবস্থানে কেন্দ্র',
+                'address_search_label': 'ঠিকানা খুঁজুন:',
+                'address_search_input_placeholder': 'যেমন: টোকিও মেট্রোপলিটন গভর্নমেন্ট বিল্ডিং',
+                'search_address_btn': 'খুঁজুন এবং বর্তমান অবস্থান হিসাবে সেট করুন',
+                'stop_all_audio_btn': 'থামুন',
+                'waypoint_input_label': 'মধ্যবর্তী স্থান (ঐচ্ছিক):',
+                'waypoint_input_placeholder': 'একটি মধ্যবর্তী স্থান লিখুন (উদাহরণ: শিঞ্জুকু স্টেশন)',
+                'mode_walking': 'হাঁটা',
+                'mode_car': 'গাড়ি',
+                'error_enter_text': 'অনুগ্রহ করে টেক্সট লিখুন।',
+                'error_recognition': 'ভয়েস রিকগনিশন ত্রুটি ঘটেছে। আপনার মাইক্রোফোন সক্রিয় আছে কিনা পরীক্ষা করুন।',
+                'error_speech_synthesis': 'ভয়েস সংশ্লেষণে একটি ত্রুটি ঘটেছে।',
+                'error_no_voices': 'কোন ভয়েস উপলব্ধ নেই।',
+                'error_destination_not_found': 'দুঃখিত, আমি "{query}" কে গন্তব্য হিসাবে সনাক্ত করতে পারিনি।',
+                'error_waypoint_not_found': 'দুঃখিত, আমি "{query}" কে মধ্যবর্তী স্থান হিসাবে সনাক্ত করতে পারিনি。',
+                'error_route_not_found': 'দুঃখিত, আমি রুট খুঁজে পাইনি।',
+                'error_route_fetch': 'রুট খোঁজার সময় একটি ত্রুটি ঘটেছে।',
+                'map_centered': 'মানচিত্র আপনার বর্তমান অবস্থানে কেন্দ্রীভূত হয়েছে।',
+                'error_address_not_found': 'দুঃখিত, আমি "{address}" এর ঠিকানা খুঁজে পাইনি。',
+                'error_address_fetch': 'ঠিকানা খোঁজার সময় একটি ত্রুটি ঘটেছে।',
+                'specify_destination_first': 'অনুগ্রহ করে প্রথমে একটি গন্তব্য নির্দিষ্ট করুন।',
+                'address_set_as_origin': '{displayName} আপনার নতুন বর্তমান অবস্থান হিসাবে সেট করা হয়েছে।',
+                'recognition_unsupported': 'এই ব্রাউজার ভয়েস রিকগনিশন সমর্থন করে না.'
+            },
+            'pt': { // Portuguese
+                'app_title': 'Assistente de IA',
+                'text_input_label': 'Entrada de Destino:',
+                'text_input_placeholder': 'Digite seu destino (ex: Quero ir para a Estação de Tóquio)',
+                'send_text_btn': 'Enviar Texto',
+                'voice_input_label': 'Entrada de Voz:',
+                'status_placeholder': 'Pronto...',
+                'searching_location': 'Procurando localização...',
+                'calculating_route': 'Calculando rota...',
+                'user_input_label': 'Sua Entrada:',
+                'detected_language_label': 'Idioma Detectado:',
+                'extracted_destination_label': 'Destino Extraído:',
+                'extracted_waypoint_label': 'Ponto de Parada Extraído:',
+                'assistant_response_label': 'Resposta do Assistente:',
+                'speak_response_btn': 'Falar Resposta',
+                'show_straight_route_btn': 'Mostrar Rota Reta',
+                'show_walking_route_btn': 'Mostrar Rota a Pé',
+                'center_on_current_location_btn': 'Centrar na Localização Atual',
+                'address_search_label': 'Pesquisar Endereço:',
+                'address_search_input_placeholder': 'ex: Edifício do Governo Metropolitano de Tóquio',
+                'search_address_btn': 'Pesquisar e Definir como Localização Atual',
+                'stop_all_audio_btn': 'Parar',
+                'waypoint_input_label': 'Ponto de Parada (Opcional):',
+                'waypoint_input_placeholder': 'Digite um ponto de parada (ex: Estação Shinjuku)',
+                'mode_walking': 'Caminhada',
+                'mode_car': 'Carro',
+                'error_enter_text': 'Por favor, insira o texto.',
+                'error_recognition': 'Ocorreu um erro de reconhecimento de voz. Por favor, verifique se o seu microfone está ativado.',
+                'error_speech_synthesis': 'Ocorreu um erro na síntese de voz.',
+                'error_no_voices': 'Nenhuma voz disponível.',
+                'error_destination_not_found': 'Desculpe, não consegui identificar "{query}" como destino.',
+                'error_waypoint_not_found': 'Desculpe, não consegui identificar "{query}" como ponto de parada.',
+                'error_route_not_found': 'Desculpe, não consegui encontrar a rota.',
+                'error_route_fetch': 'Ocorreu um erro ao procurar a rota.',
+                'map_centered': 'Mapa centrado na sua localização atual.',
+                'error_address_not_found': 'Desculpe, não consegui encontrar o endereço para "{address}".',
+                'error_address_fetch': 'Ocorreu um erro ao procurar o endereço.',
+                'specify_destination_first': 'Por favor, especifique um destino primeiro.',
+                'address_set_as_origin': '{displayName} foi definido como sua nova localização atual.',
+                'recognition_unsupported': 'Este navegador não suporta reconhecimento de voz.'
+            },
+            'ru': { // Russian
+                'app_title': 'ИИ-помощник',
+                'text_input_label': 'Ввод пункта назначения:',
+                'text_input_placeholder': 'Введите пункт назначения (например: Хочу поехать на Токийскую станцию)',
+                'send_text_btn': 'Отправить текст',
+                'voice_input_label': 'Голосовой ввод:',
+                'status_placeholder': 'Готово...',
+                'searching_location': 'Поиск местоположения...',
+                'calculating_route': 'Расчет маршрута...',
+                'user_input_label': 'Ваш ввод:',
+                'detected_language_label': 'Обнаруженный язык:',
+                'extracted_destination_label': 'Извлеченный пункт назначения:',
+                'extracted_waypoint_label': 'Извлеченный промежуточный пункт:',
+                'assistant_response_label': 'Ответ помощника:',
+                'speak_response_btn': 'Произнести ответ',
+                'show_straight_route_btn': 'Показать прямой маршрут',
+                'show_walking_route_btn': 'Показать пеший маршрут',
+                'center_on_current_location_btn': 'Центрировать по текущему местоположению',
+                'address_search_label': 'Поиск адреса:',
+                'address_search_input_placeholder': 'например: Здание правительства Токио',
+                'search_address_btn': 'Найти и установить как текущее местоположение',
+                'stop_all_audio_btn': 'Остановить',
+                'waypoint_input_label': 'Промежуточный пункт (необязательно):',
+                'waypoint_input_placeholder': 'Введите промежуточный пункт (например: Станция Синдзюку)',
+                'mode_walking': 'Пешком',
+                'mode_car': 'Автомобиль',
+                'error_enter_text': 'Пожалуйста, введите текст.',
+                'error_recognition': 'Произошла ошибка распознавания речи. Пожалуйста, проверьте, включен ли ваш микрофон.',
+                'error_speech_synthesis': 'Произошла ошибка синтеза речи.',
+                'error_no_voices': 'Голоса недоступны.',
+                'error_destination_not_found': 'Извините, не удалось определить "{query}" как пункт назначения.',
+                'error_waypoint_not_found': 'Извините, не удалось определить "{query}" как промежуточный пункт.',
+                'error_route_not_found': 'Извините, не удалось найти маршрут.',
+                'error_route_fetch': 'Произошла ошибка при поиске маршрута.',
+                'map_centered': 'Карта центрирована по вашему текущему местоположению.',
+                'error_address_not_found': 'Извините, не удалось найти адрес для "{address}".',
+                'error_address_fetch': 'Произошла ошибка при поиске адреса.',
+                'specify_destination_first': 'Пожалуйста, сначала укажите пункт назначения.',
+                'address_set_as_origin': '{displayName} установлен как ваше новое текущее местоположение.',
+                'recognition_unsupported': 'Этот браузер не поддерживает распознавание речи.'
+            }
+        };
+
+        // Function to update status messages
+        function updateStatus(message, isError = false) {
+            statusDisplay.textContent = message;
+            if (isError) {
+                statusDisplay.classList.add('text-red-600'); // Tailwind class for red text
+                statusDisplay.classList.remove('text-gray-500');
+            } else {
+                statusDisplay.classList.remove('text-red-600');
+                statusDisplay.classList.add('text-gray-500');
+            }
+        }
+
+        // メッセージボックス表示ヘルパー
+        function showMessageBox(id, userTextContent, detectedLanguageContent, extractedDestinationContent, extractedWaypointContent, assistantResponseText) {
+            const box = document.getElementById(id);
+            if (box) {
+                if (userTextContent !== undefined) document.getElementById('user-input-text').textContent = userTextContent;
+                if (detectedLanguageContent !== undefined) document.getElementById('detected-language').textContent = detectedLanguageContent;
+                if (extractedDestinationContent !== undefined) document.getElementById('extracted-destination').textContent = extractedDestinationContent;
+                if (assistantResponseText !== undefined) document.getElementById('assistant-response-text').textContent = assistantResponseText;
+
+                // Handle waypoint display
+                if (extractedWaypointContent !== undefined && extractedWaypointContent !== null && extractedWaypointContent !== '') {
+                    extractedWaypointDisplay.classList.remove('hidden');
+                    extractedWaypointText.textContent = extractedWaypointContent;
+                } else {
+                    extractedWaypointDisplay.classList.add('hidden');
+                    extractedWaypointText.textContent = '';
+                }
+                box.classList.add('show');
+            }
+        }
+
+        function hideMessageBox(id) {
+            const box = document.getElementById(id);
+            if (box) {
+                box.classList.remove('show');
+            }
+        }
+
+        // 全体の停止ボタンの表示/非表示を管理
+        function updateStopButtonVisibility() {
+            // 音声認識中か、音声合成中であれば停止ボタンを表示
+            if (isRecognizing || speechSynthesis.speaking) {
+                stopAllAudioBtn.classList.remove('hidden');
+            } else {
+                stopAllAudioBtn.classList.add('hidden');
+            }
+        }
+
+        // マーカーを地図に追加するヘルパー関数（同じタイプのマーカーは先に削除）
+        function addMarker(coords, color, radius, title, type) {
+            // 既存の同タイプマーカーを削除
+            const features = vectorLayer.getSource().getFeatures();
+            features.filter(f => f.get('markerType') === type)
+                .forEach(f => vectorLayer.getSource().removeFeature(f));
+
+            if (!Array.isArray(coords) || coords.length !== 2 || isNaN(coords[0]) || isNaN(coords[1])) {
+                console.error('Invalid coordinates for marker:', coords, 'Title:', title, 'Type:', type);
+                return null;
+            }
+
+            const markerFeature = new ol.Feature({
+                geometry: new ol.geom.Point(ol.proj.fromLonLat(coords))
+            });
+            markerFeature.setStyle(new ol.style.Style({
+                image: new ol.style.Circle({
+                    radius: radius,
+                    fill: new ol.style.Fill({ color: color }),
+                    stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
+                })
+            }));
+            markerFeature.set('title', title);
+            markerFeature.set('markerType', type);
+            vectorLayer.getSource().addFeature(markerFeature);
+            return markerFeature;
+        }
+
+        // OpenLayersマップ初期化
+        function initMap() {
+            // 現在地を東京駅としてシミュレート (OpenLayersは [経度, 緯度] の順, EPSG:4326)
+            const initialLatLng = [currentOrigin.lng, currentOrigin.lat];
+
+            map = new ol.Map({
+                target: 'map', // マップコンテナのHTML要素ID
+                layers: [
+                    new ol.layer.Tile({
+                        source: new ol.source.OSM() // OpenStreetMapを使用 (APIキー不要)
+                    })
+                ],
+                view: new ol.View({
+                    center: ol.proj.fromLonLat(initialLatLng), // 経度緯度をWeb Mercatorに変換
+                    zoom: 15
+                })
+            });
+
+            // ベクターレイヤーを初期化 (ルートとマーカー用)
+            vectorLayer = new ol.layer.Vector({
+                source: new ol.source.Vector(),
+                style: new ol.style.Style({
+                    stroke: new ol.style.Stroke({
+                        color: '#4f46e5', // ルートの色
+                        width: 6
+                    }),
+                    image: new ol.style.Circle({ // デフォルトのマーカーアイコン
+                        radius: 7,
+                        fill: new ol.style.Fill({
+                            color: '#4f46e5'
+                        }),
+                        stroke: new ol.style.Stroke({
+                            color: '#ffffff',
+                            width: 2
+                        })
+                    })
+                })
+            });
+            map.addLayer(vectorLayer);
+
+            // 初期現在地マーカーを追加
+            addMarker(initialLatLng, '#4f46e5', 8, currentOrigin.title, 'origin'); // 青いドット
+
+            // ドラッグインタラクションを追加
+            const translate = new ol.interaction.Translate({
+                layers: [vectorLayer] // vectorLayer内のすべてのフィーチャーに適用
+            });
+            map.addInteraction(translate);
+
+            // ドラッグ終了時のイベントリスナー
+            translate.on('translateend', function (event) {
+                event.features.forEach(function (feature) {
+                    const newCoords = ol.proj.toLonLat(feature.getGeometry().getCoordinates());
+                    const markerType = feature.get('markerType');
+
+                    if (markerType === 'origin') {
+                        currentOrigin.lat = newCoords[1];
+                        currentOrigin.lng = newCoords[0];
+                    } else if (markerType === 'destination') {
+                        currentDestination.lat = newCoords[1];
+                        currentDestination.lng = newCoords[0];
+                    } else if (markerType === 'waypoint') {
+                        currentWaypoint.lat = newCoords[1];
+                        currentWaypoint.lng = newCoords[0];
+                    }
+                });
+
+                // 目的地が設定されている場合のみ、ルートを再描画
+                if (currentDestination) {
+                    displayRoute(currentOrigin, currentWaypoint, currentDestination, currentTransportMode, currentUILang === 'en' ? 'en-US' : 'ja-JP');
+                } else {
+                    // 目的地が設定されていない場合、原点を中央に表示し直す
+                    map.getView().animate({
+                        center: ol.proj.fromLonLat([currentOrigin.lng, currentOrigin.lat]),
+                        zoom: map.getView().getZoom(),
+                        duration: 500
+                    });
+                }
+            });
+        }
+
+        // ルートを表示する関数
+        async function displayRoute(origin, waypoint, destination, routeType, responseLang) {
+            // 座標バリデーション
+            if (!origin || isNaN(origin.lat) || isNaN(origin.lng) ||
+                !destination || isNaN(destination.lat) || isNaN(destination.lng) ||
+                (waypoint && (isNaN(waypoint.lat) || isNaN(waypoint.lng)))) {
+                const message = translations[currentUILang]['error_route_fetch'];
+                updateStatus(message, true);
+                showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                return;
+            }
+
+            updateStatus(translations[currentUILang]['calculating_route']);
+            vectorLayer.getSource().clear();
+
+            // 1. マーカーを先に追加
+            addMarker([origin.lng, origin.lat], '#4f46e5', 8, origin.title, 'origin');
+            if (waypoint) {
+                addMarker([waypoint.lng, waypoint.lat], '#f97316', 8, waypoint.title, 'waypoint');
+            }
+            addMarker([destination.lng, destination.lat], '#ef4444', 8, destination.title, 'destination');
+
+            let distance = 0;
+            let duration = 0;
+            let routeSummaryKey = '';
+
+            const coords = [[origin.lng, origin.lat]];
+            if (waypoint) coords.push([waypoint.lng, waypoint.lat]);
+            coords.push([destination.lng, destination.lat]);
+
+            if (routeType === 'straight') {
+                const routeLine = new ol.geom.LineString(coords.map(c => ol.proj.fromLonLat(c)));
+                const routeFeature = new ol.Feature({ geometry: routeLine });
+                routeFeature.setStyle(new ol.style.Style({
+                    stroke: new ol.style.Stroke({
+                        color: '#4f46e5',
+                        width: 6,
+                        lineDash: [10, 10]
+                    })
+                }));
+                vectorLayer.getSource().addFeature(routeFeature);
+
+                // Calculate straight-line distance (Haversine formula approximation for short distances)
+                const R = 6371e3; // metres
+                const φ1 = origin.lat * Math.PI / 180;
+                const φ2 = destination.lat * Math.PI / 180;
+                const Δφ = (destination.lat - origin.lat) * Math.PI / 180;
+                const Δλ = (destination.lng - origin.lng) * Math.PI / 180;
+
+                const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+                          Math.cos(φ1) * Math.cos(φ2) *
+                          Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+                distance = R * c; // in metres
+                duration = (distance / 80) * 60; // Estimate walking speed 80m/min for duration in minutes
+
+                if (waypoint) {
+                    routeSummaryKey = 'route_summary_waypoint_straight';
+                } else {
+                    routeSummaryKey = 'route_summary_straight';
+                }
+
+            } else {
+                // OSRM公式APIは 'driving', 'walking', 'cycling' のみ対応
+                let osrmProfile = 'driving';
+                if (routeType === 'walking') osrmProfile = 'walking';
+                if (routeType === 'driving') osrmProfile = 'driving';
+
+                const coordinatesString = coords.map(c => `${c[0]},${c[1]}`).join(';');
+                const osrmUrl = `https://router.project-osrm.org/route/v1/${osrmProfile}/${coordinatesString}?geometries=geojson&overview=full`;
+                try {
+                    const response = await fetch(osrmUrl);
+                    const data = await response.json();
+                    if (data.routes && data.routes.length > 0) {
+                        const route = data.routes[0];
+                        const routeGeometry = route.geometry;
+                        const routeFeature = new ol.Feature({
+                            geometry: new ol.format.GeoJSON().readGeometry(routeGeometry, {
+                                dataProjection: 'EPSG:4326',
+                                featureProjection: 'EPSG:3857'
+                            })
+                        });
+                        routeFeature.setStyle(new ol.style.Style({
+                            stroke: new ol.style.Stroke({
+                                color: '#4f46e5',
+                                width: 6
+                            })
+                        }));
+                        vectorLayer.getSource().addFeature(routeFeature);
+
+                        distance = route.distance; // in meters
+                        duration = route.duration; // in seconds
+
+                        if (waypoint) {
+                            routeSummaryKey = `route_summary_waypoint_${routeType}`;
+                        } else {
+                            routeSummaryKey = `route_summary_${routeType}`;
+                        }
+
+                    } else {
+                        updateStatus(translations[currentUILang]['error_route_not_found'], true);
+                        showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, translations[currentUILang]['error_route_not_found']);
+                        return; // ルートが見つからなかった場合はここで終了
+                    }
+                } catch (error) {
+                    console.error("Error fetching OSRM route:", error);
+                    updateStatus(translations[currentUILang]['error_route_fetch'], true);
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, translations[currentUILang]['error_route_fetch']);
+                    return; // エラーが発生した場合はここで終了
+                }
+            }
+
+            // 3. fitで全体を表示
+            const extent = vectorLayer.getSource().getExtent();
+            if (extent[0] !== Infinity) {
+                map.getView().fit(extent, { padding: [50, 50, 50, 50], duration: 1000 });
+            }
+
+            // ルートサマリーを生成して表示
+            let summaryMessage = translations[currentUILang][routeSummaryKey];
+            summaryMessage = summaryMessage.replace('{origin}', origin.title);
+            if (waypoint) {
+                summaryMessage = summaryMessage.replace('{waypoint}', waypoint.title);
+            }
+            summaryMessage = summaryMessage.replace('{destination}', destination.title);
+            summaryMessage = summaryMessage.replace('{distance}', (distance / 1000).toFixed(2) + ' km'); // kmに変換
+            summaryMessage = summaryMessage.replace('{duration}', formatDuration(duration)); // 時間に変換
+
+            showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, summaryMessage);
+            await speakResponse(summaryMessage, responseLang);
+            updateStatus(translations[currentUILang]['status_placeholder']);
+        }
+
+        // 時間をフォーマットするヘルパー関数
+        function formatDuration(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const hours = Math.floor(minutes / 60);
+            const remainingMinutes = minutes % 60;
+
+            if (hours > 0) {
+                return `${hours}時間${remainingMinutes}分`;
+            } else if (minutes > 0) {
+                return `${minutes}分`;
+            } else {
+                return `${seconds}秒`;
+            }
+        }
+
+        // 音声合成の関数
+        async function speakResponse(text, langCode) {
+            // Check if TTS is already speaking
+            if (speechSynthesis.speaking) {
+                speechSynthesis.cancel(); // Stop current speech
+            }
+
+            // Check if SpeechSynthesis is supported
+            if (!('speechSynthesis' in window)) {
+                console.error('Speech Synthesis API is not supported in this browser.');
+                updateStatus(translations[currentUILang]['recognition_unsupported'], true);
+                return;
+            }
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = langCode;
+            utterance.pitch = 1;
+            utterance.rate = 1;
+            utterance.volume = 1;
+
+            utterance.onstart = () => {
+                updateStopButtonVisibility();
+            };
+            utterance.onend = () => {
+                updateStopButtonVisibility();
+            };
+            utterance.onerror = (event) => {
+                console.error('Speech synthesis error:', event, 'Text:', text, 'Lang:', langCode);
+                updateStatus(translations[currentUILang]['error_speech_synthesis'], true);
+                updateStopButtonVisibility();
+            };
+
+            // Function to set voice and speak
+            const setVoiceAndSpeak = () => {
+                const voices = speechSynthesis.getVoices();
+                if (voices.length === 0) {
+                    console.error('No voices available after trying to load. Cannot speak.');
+                    updateStatus(translations[currentUILang]['error_no_voices'], true);
+                    return;
+                }
+
+                const voice = voices.find(v => v.lang === langCode);
+                if (voice) {
+                    utterance.voice = voice;
+                } else {
+                    // Fallback to a voice that matches the primary language part (e.g., 'en' for 'en-US')
+                    const primaryLang = langCode.split('-')[0];
+                    const fallbackVoice = voices.find(v => v.lang.startsWith(primaryLang));
+                    if (fallbackVoice) {
+                        utterance.voice = fallbackVoice;
+                        console.warn(`No exact voice found for language ${langCode}. Using fallback voice: ${fallbackVoice.name} (${fallbackVoice.lang})`);
+                    } else {
+                        utterance.voice = voices[0]; // Fallback to the very first available voice
+                        console.warn(`No voice found for language ${langCode} or its primary language. Using default voice: ${voices[0].name} (${voices[0].lang})`);
+                    }
+                }
+                speechSynthesis.speak(utterance);
+            };
+
+            // Check if voices are already loaded
+            if (speechSynthesis.getVoices().length > 0) {
+                setVoiceAndSpeak();
+            } else {
+                // If voices are not loaded, wait for the 'voiceschanged' event
+                speechSynthesis.onvoiceschanged = () => {
+                    setVoiceAndSpeak();
+                    // Remove the listener after it fires to prevent multiple calls
+                    speechSynthesis.onvoiceschanged = null;
+                };
+            }
+        }
+
+        // 言語設定関数
+        function setLanguage(lang) {
+            currentUILang = lang;
+            // Update UI elements based on selected language
+            document.querySelectorAll('[data-i18n-key]').forEach(element => {
+                const key = element.getAttribute('data-i18n-key');
+                if (translations[lang] && translations[lang][key]) {
+                    if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
+                        element.placeholder = translations[lang][key];
+                    } else {
+                        element.textContent = translations[lang][key];
+                    }
+                }
+            });
+            // Update current status message as well
+            updateStatus(translations[currentUILang]['status_placeholder']);
+            // Update the title of the page
+            document.title = translations[currentUILang]['app_title'];
+
+            // Update recognized language display based on currentUILang
+            const detectedLangElement = document.getElementById('detected-language');
+            if (detectedLangElement) {
+                const langMap = {
+                    'en': 'English',
+                    'ja': '日本語',
+                    'zh': '中文',
+                    'hi': 'हिन्दी',
+                    'es': 'Español',
+                    'fr': 'Français',
+                    'ar': 'العربية',
+                    'bn': 'বাংলা',
+                    'pt': 'Português',
+                    'ru': 'Русский'
+                };
+                detectedLangElement.textContent = langMap[currentUILang] || currentUILang;
+            }
+        }
+
+        // 住所を検索して現在地マーカーを配置する関数
+        async function searchAddressAndPlacePin(address) {
+            updateStatus(translations[currentUILang]['searching_location']);
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`);
+                const data = await response.json();
+                if (!data || data.length === 0) {
+                    const message = translations[currentUILang]['error_address_not_found'].replace('{address}', address);
+                    updateStatus(message, true);
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                    await speakResponse(message, currentUILang);
+                    return;
+                }
+
+                const result = data[0];
+                const newOrigin = {
+                    lat: parseFloat(result.lat),
+                    lng: parseFloat(result.lon),
+                    title: result.display_name // Use display_name for a more descriptive title
+                };
+
+                currentOrigin = newOrigin; // 現在地を更新
+
+                // 既存のoriginマーカーを削除し、新しいものを追加
+                addMarker([currentOrigin.lng, currentOrigin.lat], '#4f46e5', 8, currentOrigin.title, 'origin');
+
+                map.getView().animate({
+                    center: ol.proj.fromLonLat([currentOrigin.lng, currentOrigin.lat]),
+                    zoom: 15,
+                    duration: 1000
+                });
+
+                const message = translations[currentUILang]['address_set_as_origin'].replace('{displayName}', currentOrigin.title);
+                showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                await speakResponse(message, currentUILang);
+                updateStatus(translations[currentUILang]['status_placeholder']);
+
+            } catch (err) {
+                console.error('Address search error:', err);
+                const message = translations[currentUILang]['error_address_fetch'];
+                updateStatus(message, true);
+                showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                await speakResponse(message, currentUILang);
+            }
+        }
+
+        // ユーザー入力（テキストまたは音声）を処理するメイン関数
+        async function processInput(inputText, waypointText, transportMode) {
+            hideMessageBox('assistant-response-display');
+            hideMessageBox('user-input-display'); // 以前の表示を隠す
+
+            showMessageBox("user-input-display", inputText, translations[currentUILang]['detected_language_label'], "解析中...", "解析中...", ""); // ユーザー入力を表示
+
+            updateStatus(translations[currentUILang]['searching_location']);
+
+            // Gemini API呼び出し (テキスト入力の解析)
+            let chatHistory = [];
+            let prompt = `ユーザーは「${inputText}」と言いました。これは目的地を尋ねる質問です。もし経由地が「${waypointText}」と指定されていれば、それも考慮してください。ユーザーが目的地と経由地（もしあれば）を尋ねているかどうかを判断し、その情報のみをJSON形式で抽出してください。言語は${currentUILang}です。
+            JSON形式の例:
+            {
+                "destination": "東京タワー",
+                "waypoint": "六本木ヒルズ",
+                "language": "ja"
+            }
+            経由地がない場合はnullにしてください。目的地が特定できない場合はdestinationをnullにしてください。`;
+
+            chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+            const payload = {
+                contents: chatHistory,
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "destination": { "type": "STRING", "nullable": true },
+                            "waypoint": { "type": "STRING", "nullable": true },
+                            "language": { "type": "STRING" }
+                        },
+                        "propertyOrdering": ["destination", "waypoint", "language"]
+                    }
+                }
+            };
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+
+                if (result.candidates && result.candidates.length > 0 &&
+                    result.candidates[0].content && result.candidates[0].content.parts &&
+                    result.candidates[0].content.parts.length > 0) {
+                    const json = result.candidates[0].content.parts[0].text;
+                    const parsedJson = JSON.parse(json);
+
+                    const extractedDestination = parsedJson.destination;
+                    const extractedWaypoint = parsedJson.waypoint;
+                    const detectedLang = parsedJson.language;
+
+                    // UIの表示を更新
+                    showMessageBox("user-input-display", inputText, translations[currentUILang][detectedLang === 'en' ? 'English' : '日本語'], extractedDestination || translations[currentUILang]['error_destination_not_found'].replace('{query}', inputText), extractedWaypoint, "");
+
+                    if (extractedDestination) {
+                        // 経由地がある場合は経由地を検索
+                        if (extractedWaypoint) {
+                            await searchLocation(extractedWaypoint, 'waypoint');
+                        }
+                        // 目的地を検索
+                        await searchLocation(extractedDestination, 'destination');
+                    } else {
+                        const message = translations[currentUILang]['error_destination_not_found'].replace('{query}', inputText);
+                        showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                        await speakResponse(message, currentUILang);
+                        updateStatus(message, true);
+                    }
+
+                } else {
+                    const message = translations[currentUILang]['error_destination_not_found'].replace('{query}', inputText);
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                    await speakResponse(message, currentUILang);
+                    updateStatus(message, true);
+                }
+            } catch (error) {
+                console.error('Gemini API error:', error);
+                const message = translations[currentUILang]['error_route_fetch'];
+                showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                await speakResponse(message, currentUILang);
+                updateStatus(message, true);
+            }
+        }
+
+        // 汎用的な場所検索関数
+        async function searchLocation(query, type) {
+            updateStatus(translations[currentUILang]['searching_location']);
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+                const data = await response.json();
+                if (!data || data.length === 0) {
+                    const messageKey = type === 'destination' ? 'error_destination_not_found' : 'error_waypoint_not_found';
+                    const message = translations[currentUILang][messageKey].replace('{query}', query);
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                    await speakResponse(message, currentUILang);
+                    updateStatus(message, true);
+                    return null;
+                }
+
+                const result = data[0];
+                const location = {
+                    lat: parseFloat(result.lat),
+                    lng: parseFloat(result.lon),
+                    title: result.display_name // Use display_name for a more descriptive title
+                };
+
+                if (type === 'destination') {
+                    currentDestination = location;
+                    addMarker([location.lng, location.lat], '#ef4444', 8, location.title, 'destination');
+                } else if (type === 'waypoint') {
+                    currentWaypoint = location;
+                    addMarker([location.lng, location.lat], '#f97316', 8, location.title, 'waypoint');
+                }
+
+                // 目的地と経由地が両方設定されているか、目的地のみ設定されている場合にルートを表示
+                if (currentDestination) {
+                    displayRoute(currentOrigin, currentWaypoint, currentDestination, currentTransportMode, currentUILang === 'en' ? 'en-US' : 'ja-JP');
+                }
+                return location;
+
+            } catch (err) {
+                console.error(`Geocoding error for ${type}:`, err);
+                const message = translations[currentUILang]['error_route_fetch'];
+                showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                await speakResponse(message, currentUILang);
+                updateStatus(message, true);
+                return null;
+            }
+        }
+
+
+        // イベントリスナー
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap(); // Map initialization
+            setLanguage(currentUILang); // Set initial UI language
+            updateStatus(translations[currentUILang]['status_placeholder']); // Set initial status message
+
+            // Language toggle button
+            languageToggleButton.addEventListener('click', () => {
+                languageDropdown.classList.toggle('hidden');
+            });
+
+            languageDropdown.addEventListener('click', (event) => {
+                const target = event.target;
+                if (target.tagName === 'A' && target.dataset.lang) {
+                    setLanguage(target.dataset.lang);
+                    languageDropdown.classList.add('hidden');
+                }
+            });
+
+
+            // テキスト入力ボタン
+            sendTextBtn.addEventListener('click', async () => {
+                const inputText = textInput.value.trim();
+                const waypointText = waypointInput.value.trim();
+                if (inputText) {
+                    await processInput(inputText, waypointText, currentTransportMode);
+                } else {
+                    const message = translations[currentUILang]['error_enter_text'];
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                    await speakResponse(message, currentUILang);
+                    updateStatus(message, true); // Show error
+                }
+            });
+
+            // 音声認識の初期化
+            if ('webkitSpeechRecognition' in window) {
+                recognition = new webkitSpeechRecognition();
+                recognition.continuous = false; // 一度話したら停止
+                recognition.interimResults = false; // 最終結果のみ返す
+
+                recognition.onstart = () => {
+                    isRecognizing = true;
+                    updateStatus(translations[currentUILang]['status_placeholder'] + ' (音声認識中...)'); // Use recognition specific status
+                    startRecognitionBtn.disabled = true; // 音声入力開始ボタンを無効化
+                    updateStopButtonVisibility(); // 停止ボタンを表示
+                };
+
+                recognition.onresult = async (event) => {
+                    const transcript = event.results[0][0].transcript;
+                    textInput.value = transcript; // テキストエリアに反映
+                    isRecognizing = false; // 認識終了
+                    startRecognitionBtn.disabled = false; // 音声入力開始ボタンを有効化
+                    updateStopButtonVisibility(); // 停止ボタンの状態を更新
+                    const waypointText = waypointInput.value.trim(); // 音声入力時も経由地を取得
+                    await processInput(transcript, waypointText, currentTransportMode);
+                };
+
+                recognition.onerror = async (event) => {
+                    console.error('Speech recognition error:', event.error);
+                    const errorMessage = translations[currentUILang]['error_recognition'];
+                    updateStatus(errorMessage, true); // Show error
+                    isRecognizing = false;
+                    startRecognitionBtn.disabled = false; // 音声入力開始ボタンを有効化
+                    updateStopButtonVisibility(); // 停止ボタンの状態を更新
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, errorMessage);
+                    await speakResponse(errorMessage, currentUILang);
+                };
+
+                recognition.onend = () => {
+                    isRecognizing = false;
+                    startRecognitionBtn.disabled = false; // 音声入力開始ボタンを有効化
+                    updateStopButtonVisibility(); // 停止ボタンの状態を更新
+                    updateStatus(translations[currentUILang]['status_placeholder']); // Reset status
+                };
+
+                startRecognitionBtn.addEventListener('click', () => {
+                    if (!isRecognizing) {
+                        recognition.start();
+                    }
+                });
+            } else {
+                startRecognitionBtn.disabled = true;
+                startRecognitionBtn.textContent = translations[currentUILang]['recognition_unsupported'];
+                updateStatus(translations[currentUILang]['recognition_unsupported'], true); // Show as error
+                console.warn("Webkit Speech Recognition API not supported in this browser.");
+            }
+
+            // 応答を話すボタン
+            speakResponseBtn.addEventListener('click', async () => {
+                const responseText = document.getElementById('assistant-response-text').textContent;
+                // 言語コードは currentUILang から直接取得する
+                let langCode = currentUILang === 'en' ? 'en-US' : 'ja-JP'; // デフォルトは日本語、UI言語に基づき設定
+
+                // 他の言語も必要に応じて追加
+                if (currentUILang === 'zh') langCode = 'zh-CN';
+                else if (currentUILang === 'hi') langCode = 'hi-IN';
+                else if (currentUILang === 'es') langCode = 'es-ES';
+                else if (currentUILang === 'fr') langCode = 'fr-FR';
+                else if (currentUILang === 'ar') langCode = 'ar-SA';
+                else if (currentUILang === 'bn') langCode = 'bn-BD';
+                else if (currentUILang === 'pt') langCode = 'pt-PT';
+                else if (currentUILang === 'ru') langCode = 'ru-RU';
+
+
+                if (responseText) {
+                    await speakResponse(responseText, langCode);
+                }
+            });
+
+            // 直線距離を表示ボタン
+            showStraightRouteBtn.addEventListener('click', async () => {
+                if (currentDestination) {
+                    await displayRoute(currentOrigin, currentWaypoint, currentDestination, 'straight', currentUILang === 'en' ? 'en-US' : 'ja-JP');
+                } else {
+                    const message = translations[currentUILang]['specify_destination_first'];
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                    await speakResponse(message, currentUILang);
+                    updateStatus(message, true); // Show error
+                }
+            });
+
+            // 道のりを表示ボタン
+            showWalkingRouteBtn.addEventListener('click', async () => {
+                if (currentDestination) {
+                    await displayRoute(currentOrigin, currentWaypoint, currentDestination, 'walking', currentUILang === 'en' ? 'en-US' : 'ja-JP');
+                } else {
+                    const message = translations[currentUILang]['specify_destination_first'];
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                    await speakResponse(message, currentUILang);
+                    updateStatus(message, true); // Show error
+                }
+            });
+
+            // 住所検索ボタン
+            searchAddressBtn.addEventListener('click', async () => {
+                const address = addressSearchInput.value.trim();
+                if (address) {
+                    await searchAddressAndPlacePin(address);
+                } else {
+                    const message = translations[currentUILang]['error_enter_text']; // Reuse general error
+                    showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                    await speakResponse(message, currentUILang);
+                    updateStatus(message, true); // Show error
+                }
+            });
+
+            // 現在地を中央にボタン
+            centerOnCurrentLocationBtn.addEventListener('click', async () => {
+                // 既存のルートや目的地マーカーは消さず、現在地マーカーのみ追加
+                // 既存のoriginマーカーがなければ追加（重複防止）
+                const features = vectorLayer.getSource().getFeatures();
+                const hasOrigin = features.some(f => f.get('markerType') === 'origin');
+                if (!hasOrigin) {
+                    addMarker([currentOrigin.lng, currentOrigin.lat], '#4f46e5', 8, currentOrigin.title, 'origin');
+                }
+
+                map.getView().animate({
+                    center: ol.proj.fromLonLat([currentOrigin.lng, currentOrigin.lat]),
+                    zoom: 15,
+                    duration: 1000
+                });
+
+                const message = translations[currentUILang]['map_centered'];
+                showMessageBox('assistant-response-display', undefined, undefined, undefined, undefined, message);
+                await speakResponse(message, currentUILang);
+                updateStatus(message);
+            });
+
+            // 全体停止ボタン
+            stopAllAudioBtn.addEventListener('click', () => {
+                if (isRecognizing && recognition) {
+                    recognition.stop();
+                }
+                if (speechSynthesis.speaking) {
+                    speechSynthesis.cancel();
+                }
+                isRecognizing = false;
+                startRecognitionBtn.disabled = false;
+                updateStopButtonVisibility();
+                updateStatus(translations[currentUILang]['status_placeholder']);
+            });
+
+            // Transportation mode radio button change listener
+            transportModeRadios.forEach(radio => {
+                radio.addEventListener('change', async (event) => {
+                    currentTransportMode = event.target.value;
+                    // If a destination is already set, re-display the route with the new mod
+                    if (currentDestination) {
+                        await displayRoute(currentOrigin, currentWaypoint, currentDestination, currentTransportMode, currentUILang === 'en' ? 'en-US' : 'ja-JP');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
